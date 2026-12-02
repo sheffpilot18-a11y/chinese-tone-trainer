@@ -1,0 +1,241 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Тренажёр китайских тонов</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=Nunito:wght@400;600;700&display=swap');
+    body { font-family: 'Nunito', sans-serif; }
+    .chinese-font { font-family: 'Noto Sans SC', sans-serif; }
+  </style>
+</head>
+<body class="bg-[#F8F4EE] text-[#4A3E39] min-h-screen p-4 sm:p-8 flex flex-col items-center">
+  <header class="w-full max-w-3xl bg-[#93583C] text-white rounded-3xl p-6 sm:p-8 shadow-sm mb-6">
+    <div class="flex items-center gap-3 mb-2">
+      <span class="text-2xl">🏮</span>
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Тренажёр тонов китайского</h1>
+    </div>
+    <p class="text-[#F3DACB] text-sm sm:text-base">Слушай, угадывай и произноси тоны путунхуа. Тренажёр запомнит, что ты путаешь.</p>
+    <nav class="flex flex-wrap gap-2 sm:gap-3 mt-6">
+      <button onclick="setMode('listen')" id="nav-listen" class="px-5 py-2.5 rounded-2xl bg-[#673E28] font-bold text-sm transition">Слушать</button>
+      <button onclick="setMode('distinguish')" id="nav-distinguish" class="px-5 py-2.5 rounded-2xl bg-[#824E34] hover:bg-[#673E28] font-bold text-sm transition">Различать</button>
+      <button onclick="setMode('pairs')" id="nav-pairs" class="px-5 py-2.5 rounded-2xl bg-[#824E34] hover:bg-[#673E28] font-bold text-sm transition">Пары слов</button>
+      <button onclick="setMode('speak')" id="nav-speak" class="px-5 py-2.5 rounded-2xl bg-[#824E34] hover:bg-[#673E28] font-bold text-sm transition">Говорить</button>
+    </nav>
+  </header>
+
+  <div class="w-full max-w-3xl grid grid-cols-1 md:grid-cols-3 gap-6">
+    <main class="md:col-span-2 bg-white rounded-3xl p-6 shadow-sm border border-[#E9DFD3] flex flex-col justify-between">
+      <div id="quiz-area"></div>
+      <div id="feedback-area" class="mt-4 pt-4 border-t border-[#F0EAE1] min-h-[50px] flex items-center justify-between">
+        <span id="feedback-text" class="text-sm font-semibold text-stone-600">Нажми «Прослушать», чтобы начать</span>
+        <button id="btn-next" onclick="nextQuestion()" class="hidden px-5 py-2 bg-[#93583C] text-white font-bold rounded-xl text-sm shadow hover:bg-[#7D4930] transition">Дальше →</button>
+      </div>
+    </main>
+
+    <aside class="space-y-6">
+      <div class="bg-white rounded-3xl p-6 shadow-sm border border-[#E9DFD3]">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold text-stone-400 uppercase tracking-wider">Сегодня</span>
+          <span class="text-xs font-bold text-[#93583C] bg-[#F9ECE3] px-2.5 py-1 rounded-full" id="stat-streak">🔥 1 день подряд</span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="text-3xl font-extrabold text-[#4A3E39]" id="stat-answered">0</span>
+          <span class="text-sm text-stone-400">/ 30 ответов</span>
+        </div>
+        <div class="w-full bg-stone-100 rounded-full h-2.5 mt-3 overflow-hidden">
+          <div id="stat-progress-bar" class="bg-[#93583C] h-2.5 rounded-full" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl p-6 shadow-sm border border-[#E9DFD3]">
+        <span class="text-xs font-bold text-stone-400 uppercase tracking-wider block mb-3">Точность по тонам</span>
+        <div class="space-y-2 text-xs font-semibold">
+          <div class="flex justify-between items-center"><span>1-й тон (ˉ)</span><span id="acc-tone-1" class="text-stone-500">100%</span></div>
+          <div class="flex justify-between items-center"><span>2-й тон (ˊ)</span><span id="acc-tone-2" class="text-stone-500">100%</span></div>
+          <div class="flex justify-between items-center"><span>3-й тон (ˇ)</span><span id="acc-tone-3" class="text-stone-500">100%</span></div>
+          <div class="flex justify-between items-center"><span>4-й тон (ˋ)</span><span id="acc-tone-4" class="text-stone-500">100%</span></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const SYLLABLES = [
+      { hanzi: "妈", pinyin: "mā", tone: 1, mean: "мама" },
+      { hanzi: "麻", pinyin: "má", tone: 2, mean: "конопля / онемевший" },
+      { hanzi: "马", pinyin: "mǎ", tone: 3, mean: "лошадь" },
+      { hanzi: "骂", pinyin: "mà", tone: 4, mean: "ругать" },
+      { hanzi: "年", pinyin: "nián", tone: 2, mean: "год" },
+      { hanzi: "买", pinyin: "mǎi", tone: 3, mean: "покупать" },
+      { hanzi: "卖", pinyin: "mài", tone: 4, mean: "продавать" },
+      { hanzi: "吃", pinyin: "chī", tone: 1, mean: "кушать" },
+      { hanzi: "十", pinyin: "shí", tone: 2, mean: "десять" },
+      { hanzi: "好", pinyin: "hǎo", tone: 3, mean: "хорошо" },
+      { hanzi: "看", pinyin: "kàn", tone: 4, mean: "смотреть" }
+    ];
+
+    const CONFUSION_PAIRS = [
+      { q: "mài", word1: { hanzi: "买", pinyin: "mǎi", tone: 3, mean: "покупать" }, word2: { hanzi: "卖", pinyin: "mài", tone: 4, mean: "продавать" }, correct: 2 },
+      { q: "shí", word1: { hanzi: "十", pinyin: "shí", tone: 2, mean: "десять" }, word2: { hanzi: "是", pinyin: "shì", tone: 4, mean: "быть / да" }, correct: 1 }
+    ];
+
+    let currentMode = 'listen';
+    let currentItem = null;
+    let answeredCount = 0;
+    let toneStats = { 1: { c: 0, t: 0 }, 2: { c: 0, t: 0 }, 3: { c: 0, t: 0 }, 4: { c: 0, t: 0 } };
+
+    function speakChinese(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'zh-CN';
+        u.rate = 0.85;
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      ['listen', 'distinguish', 'pairs', 'speak'].forEach(m => {
+        const btn = document.getElementById('nav-' + m);
+        btn.className = (m === mode) ? "px-5 py-2.5 rounded-2xl bg-[#673E28] font-bold text-sm transition" : "px-5 py-2.5 rounded-2xl bg-[#824E34] hover:bg-[#673E28] font-bold text-sm transition";
+      });
+      loadQuestion();
+    }
+
+    function loadQuestion() {
+      const area = document.getElementById('quiz-area');
+      const feedback = document.getElementById('feedback-text');
+      const btnNext = document.getElementById('btn-next');
+      btnNext.classList.add('hidden');
+      feedback.textContent = "Слушай внимательно...";
+
+      if (currentMode === 'listen') {
+        currentItem = SYLLABLES[Math.floor(Math.random() * SYLLABLES.length)];
+        area.innerHTML = `
+          <div class="flex flex-col items-center py-6">
+            <button onclick="speakChinese('${currentItem.hanzi}')" class="flex items-center gap-2 px-6 py-3 bg-[#93583C] text-white font-bold rounded-2xl shadow hover:bg-[#7D4930] transition text-base mb-6">
+              ▶ Прослушать слог
+            </button>
+            <div id="hidden-card" class="text-6xl text-stone-300 font-bold mb-8">?</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
+              <button onclick="checkTone(1)" class="p-3 border-2 border-[#E9DFD3] hover:border-[#93583C] rounded-2xl text-center font-bold">1-й тон ¯<span class="block text-xs font-normal text-stone-400">высокий</span></button>
+              <button onclick="checkTone(2)" class="p-3 border-2 border-[#E9DFD3] hover:border-[#93583C] rounded-2xl text-center font-bold">2-й тон ˊ<span class="block text-xs font-normal text-stone-400">восходящий</span></button>
+              <button onclick="checkTone(3)" class="p-3 border-2 border-[#E9DFD3] hover:border-[#93583C] rounded-2xl text-center font-bold">3-й тон ˇ<span class="block text-xs font-normal text-stone-400">нисходяще-восх.</span></button>
+              <button onclick="checkTone(4)" class="p-3 border-2 border-[#E9DFD3] hover:border-[#93583C] rounded-2xl text-center font-bold">4-й тон ˋ<span class="block text-xs font-normal text-stone-400">нисходящий</span></button>
+            </div>
+          </div>
+        `;
+        speakChinese(currentItem.hanzi);
+      } else if (currentMode === 'distinguish') {
+        const pair = CONFUSION_PAIRS[Math.floor(Math.random() * CONFUSION_PAIRS.length)];
+        currentItem = pair;
+        area.innerHTML = `
+          <div class="flex flex-col items-center py-6">
+            <button onclick="speakChinese('${pair.correct === 1 ? pair.word1.hanzi : pair.word2.hanzi}')" class="flex items-center gap-2 px-6 py-3 bg-[#93583C] text-white font-bold rounded-2xl shadow hover:bg-[#7D4930] transition text-base mb-6">
+              ▶ Прослушать слово
+            </button>
+            <p class="text-sm text-stone-500 mb-6">Какое из двух слов звучит?</p>
+            <div class="grid grid-cols-2 gap-4 w-full">
+              <button onclick="checkPair(1)" class="p-4 border-2 border-[#E9DFD3] hover:border-[#93583C] rounded-2xl text-center">
+                <span class="chinese-font text-3xl font-bold block">${pair.word1.hanzi}</span>
+                <span class="text-base font-bold text-[#93583C] block">${pair.word1.pinyin}</span>
+                <span class="text-xs text-stone-400">${pair.word1.mean}</span>
+              </button>
+              <button onclick="checkPair(2)" class="p-4 border-2 border-[#E9DFD3] hover:border-[#93583C] rounded-2xl text-center">
+                <span class="chinese-font text-3xl font-bold block">${pair.word2.hanzi}</span>
+                <span class="text-base font-bold text-[#93583C] block">${pair.word2.pinyin}</span>
+                <span class="text-xs text-stone-400">${pair.word2.mean}</span>
+              </button>
+            </div>
+          </div>
+        `;
+        speakChinese(pair.correct === 1 ? pair.word1.hanzi : pair.word2.hanzi);
+      } else if (currentMode === 'speak') {
+        currentItem = SYLLABLES[0];
+        area.innerHTML = `
+          <div class="flex flex-col items-center py-4">
+            <div class="chinese-font text-6xl font-bold mb-1">${currentItem.hanzi}</div>
+            <div class="text-xl font-bold text-[#93583C] mb-4">${currentItem.pinyin} (${currentItem.tone}-й тон)</div>
+            <canvas id="pitchCanvas" width="400" height="150" class="w-full bg-[#FAF7F2] rounded-2xl border border-stone-200 mb-4"></canvas>
+            <div class="flex gap-3">
+              <button onclick="speakChinese('${currentItem.hanzi}')" class="px-5 py-2.5 bg-stone-100 font-bold rounded-xl text-sm">▶ Образец</button>
+              <button onclick="drawReferenceTone(${currentItem.tone})" class="px-5 py-2.5 bg-[#93583C] text-white font-bold rounded-xl text-sm">🎙 Тест графика (Canvas)</button>
+            </div>
+          </div>
+        `;
+        setTimeout(() => drawReferenceTone(currentItem.tone), 50);
+      } else {
+        area.innerHTML = `<div class="py-12 text-center text-stone-400 font-bold">Режим связок слов (Tone Sandhi)</div>`;
+      }
+    }
+
+    function checkTone(selectedTone) {
+      const feedback = document.getElementById('feedback-text');
+      const btnNext = document.getElementById('btn-next');
+      const card = document.getElementById('hidden-card');
+      card.innerHTML = `<span class="chinese-font text-5xl text-stone-800">${currentItem.hanzi}</span> <span class="text-2xl text-[#93583C] block">${currentItem.pinyin}</span>`;
+      toneStats[currentItem.tone].t++;
+      if (selectedTone === currentItem.tone) {
+        toneStats[currentItem.tone].c++;
+        feedback.innerHTML = `<span class="text-emerald-600 font-bold">✓ Верно! Это ${currentItem.tone}-й тон.</span>`;
+      } else {
+        feedback.innerHTML = `<span class="text-rose-600 font-bold">✗ Ошибка. Это был ${currentItem.tone}-й тон (${currentItem.pinyin}).</span>`;
+      }
+      updateStats();
+      btnNext.classList.remove('hidden');
+    }
+
+    function checkPair(selected) {
+      const feedback = document.getElementById('feedback-text');
+      const btnNext = document.getElementById('btn-next');
+      if (selected === currentItem.correct) {
+        feedback.innerHTML = `<span class="text-emerald-600 font-bold">✓ Отлично! Слышишь разницу.</span>`;
+      } else {
+        feedback.innerHTML = `<span class="text-rose-600 font-bold">✗ Не то слово.</span>`;
+      }
+      updateStats();
+      btnNext.classList.remove('hidden');
+    }
+
+    function nextQuestion() { loadQuestion(); }
+
+    function updateStats() {
+      answeredCount++;
+      document.getElementById('stat-answered').textContent = answeredCount;
+      const pct = Math.min(100, Math.round((answeredCount / 30) * 100));
+      document.getElementById('stat-progress-bar').style.width = pct + '%';
+      for (let t = 1; t <= 4; t++) {
+        const s = toneStats[t];
+        document.getElementById('acc-tone-' + t).textContent = s.t > 0 ? Math.round((s.c / s.t) * 100) + '%' : '100%';
+      }
+    }
+
+    function drawReferenceTone(tone) {
+      const canvas = document.getElementById('pitchCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#EADBCE'; ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        ctx.beginPath(); ctx.moveTo(10, (canvas.height / 5) * i); ctx.lineTo(canvas.width - 10, (canvas.height / 5) * i); ctx.stroke();
+      }
+      ctx.strokeStyle = '#93583C'; ctx.lineWidth = 4; ctx.setLineDash([6, 6]); ctx.beginPath();
+      if (tone === 1) { ctx.moveTo(30, 30); ctx.lineTo(370, 30); }
+      else if (tone === 2) { ctx.moveTo(30, 110); ctx.lineTo(370, 35); }
+      else if (tone === 3) { ctx.moveTo(30, 80); ctx.quadraticCurveTo(200, 140, 370, 45); }
+      else if (tone === 4) { ctx.moveTo(30, 30); ctx.lineTo(370, 130); }
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#22C55E'; ctx.lineWidth = 3; ctx.beginPath();
+      if (tone === 1) { ctx.moveTo(30, 34); ctx.lineTo(370, 32); }
+      else if (tone === 2) { ctx.moveTo(30, 105); ctx.lineTo(370, 40); }
+      else { ctx.moveTo(30, 35); ctx.lineTo(370, 125); }
+      ctx.stroke();
+    }
+    loadQuestion();
+  </script>
+</body>
+</html>
