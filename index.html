@@ -17,9 +17,10 @@
     <div class="flex items-center gap-3 mb-2">
       <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Тренажер тонов китайского</h1>
     </div>
-    <p class="text-[#F3DACB] text-sm sm:text-base">Слушай, угадывай и тренируй тоны путунхуа. Чистый студийный звук.</p>
+    <p class="text-[#F3DACB] text-sm sm:text-base">Слушай, угадывай и тренируй тоны путунхуа.</p>
     <nav class="flex flex-wrap gap-2 sm:gap-3 mt-6">
-      <button onclick="setMode('listen')" id="nav-listen" class="px-5 py-2.5 rounded-2xl bg-[#673E28] font-bold text-sm transition">Слушать</button>
+      <button onclick="setMode('etalon')" id="nav-etalon" class="px-5 py-2.5 rounded-2xl bg-[#673E28] font-bold text-sm transition">Эталоны</button>
+      <button onclick="setMode('listen')" id="nav-listen" class="px-5 py-2.5 rounded-2xl bg-[#824E34] hover:bg-[#673E28] font-bold text-sm transition">Слушать</button>
       <button onclick="setMode('distinguish')" id="nav-distinguish" class="px-5 py-2.5 rounded-2xl bg-[#824E34] hover:bg-[#673E28] font-bold text-sm transition">Различать</button>
       <button onclick="setMode('pairs')" id="nav-pairs" class="px-5 py-2.5 rounded-2xl bg-[#824E34] hover:bg-[#673E28] font-bold text-sm transition">Пары слов</button>
       <button onclick="setMode('speak')" id="nav-speak" class="px-5 py-2.5 rounded-2xl bg-[#824E34] hover:bg-[#673E28] font-bold text-sm transition">Говорить</button>
@@ -62,6 +63,10 @@
     </aside>
   </div>
 
+  <footer class="w-full max-w-3xl mt-6 text-xs text-stone-400 text-center">
+    Эталонная запись: «Zh-pinyin tones with ma.ogg», автор Peter Isotalo, Wikimedia Commons, лицензия <a class="underline" href="https://creativecommons.org/licenses/by/3.0" target="_blank" rel="noopener">CC BY 3.0</a>.
+  </footer>
+
   <script>
     const SYLLABLES = [
       { hanzi: "妈", pinyin: "mā", tone: 1, mean: "мама" },
@@ -82,17 +87,27 @@
       { q: "shí", word1: { hanzi: "十", pinyin: "shí", tone: 2, mean: "десять" }, word2: { hanzi: "是", pinyin: "shì", tone: 4, mean: "быть / да" }, correct: 1 }
     ];
 
-    let currentMode = 'listen';
+    const ETALON_URL = 'https://commons.wikimedia.org/wiki/Special:FilePath/Zh-pinyin_tones_with_ma.ogg';
+    const ETALON_SEG = [0, 1.1, 2.2, 3.3, 4.45];
+    const ETALON_TONES = [
+      { n: 1, py: 'mā', name: 'Высокий ровный', pts: '5,8 55,8', hint: 'Голос высоко и ровно, как в «а-а-а» у врача' },
+      { n: 2, py: 'má', name: 'Восходящий', pts: '5,32 55,8', hint: 'Голос идёт вверх, как в удивлённом «да?!»' },
+      { n: 3, py: 'mǎ', name: 'Нисходяще-восходящий', pts: '5,14 25,34 55,12', hint: 'Голос опускается вниз и слегка поднимается' },
+      { n: 4, py: 'mà', name: 'Нисходящий', pts: '5,6 55,34', hint: 'Голос резко падает вниз, как в «нет!»' }
+    ];
+
+    let currentMode = 'etalon';
     let currentItem = null;
     let answeredCount = 0;
     let toneStats = { 1: { c: 0, t: 0 }, 2: { c: 0, t: 0 }, 3: { c: 0, t: 0 }, 4: { c: 0, t: 0 } };
+    let etalonAudio = null;
+    let etalonTimer = null;
+    let seqTimers = [];
 
-    // 100% надежный многоуровневый плеер: Google TTS -> SpeechSynthesis
     function playAudio(text) {
       const encoded = encodeURIComponent(text);
       const googleUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encoded}`;
       const audio = new Audio(googleUrl);
-      
       const playPromise = audio.play();
       if (playPromise !== undefined) {
         playPromise.catch(() => {
@@ -111,9 +126,60 @@
       }
     }
 
+    function getEtalonAudio() {
+      if (!etalonAudio) {
+        etalonAudio = new Audio(ETALON_URL);
+        etalonAudio.preload = 'auto';
+        etalonAudio.addEventListener('error', () => {
+          document.getElementById('feedback-text').textContent = 'Не удалось загрузить запись. Проверь интернет или открой страницу в Chrome / Edge.';
+        });
+      }
+      return etalonAudio;
+    }
+
+    function stopEtalon() {
+      clearTimeout(etalonTimer);
+      seqTimers.forEach(clearTimeout);
+      seqTimers = [];
+      if (etalonAudio) etalonAudio.pause();
+    }
+
+    function playEtalon(i) {
+      stopEtalon();
+      const a = getEtalonAudio();
+      const start = () => {
+        a.currentTime = ETALON_SEG[i];
+        const p = a.play();
+        if (p !== undefined) p.catch(() => {});
+        etalonTimer = setTimeout(() => a.pause(), (ETALON_SEG[i + 1] - ETALON_SEG[i]) * 1000);
+      };
+      if (a.readyState >= 1) start();
+      else a.addEventListener('loadedmetadata', start, { once: true });
+      document.getElementById('feedback-text').textContent = 'Тон ' + ETALON_TONES[i].n + ': ' + ETALON_TONES[i].py;
+    }
+
+    function playEtalonAll() {
+      stopEtalon();
+      const a = getEtalonAudio();
+      const start = () => {
+        a.currentTime = 0;
+        const p = a.play();
+        if (p !== undefined) p.catch(() => {});
+        ETALON_TONES.forEach((t, i) => {
+          seqTimers.push(setTimeout(() => {
+            document.getElementById('feedback-text').textContent = 'Тон ' + t.n + ': ' + t.py;
+          }, ETALON_SEG[i] * 1000));
+        });
+        etalonTimer = setTimeout(() => a.pause(), ETALON_SEG[4] * 1000);
+      };
+      if (a.readyState >= 1) start();
+      else a.addEventListener('loadedmetadata', start, { once: true });
+    }
+
     function setMode(mode) {
+      stopEtalon();
       currentMode = mode;
-      ['listen', 'distinguish', 'pairs', 'speak'].forEach(m => {
+      ['etalon', 'listen', 'distinguish', 'pairs', 'speak'].forEach(m => {
         const btn = document.getElementById('nav-' + m);
         btn.className = (m === mode) ? "px-5 py-2.5 rounded-2xl bg-[#673E28] font-bold text-sm transition" : "px-5 py-2.5 rounded-2xl bg-[#824E34] hover:bg-[#673E28] font-bold text-sm transition";
       });
@@ -127,7 +193,26 @@
       btnNext.classList.add('hidden');
       feedback.textContent = "Слушай внимательно...";
 
-      if (currentMode === 'listen') {
+      if (currentMode === 'etalon') {
+        feedback.textContent = 'Послушай каждый тон и сравни их между собой';
+        const cards = ETALON_TONES.map((t, i) => `
+          <div class='border-2 border-[#E9DFD3] rounded-2xl p-4 flex flex-col items-center text-center'>
+            <div class='text-xs font-bold text-stone-400 mb-1'>${t.n}-й тон</div>
+            <div class='text-3xl font-bold text-[#93583C] mb-1'>${t.py}</div>
+            <svg viewBox='0 0 60 40' class='w-24 h-16 mb-2'><polyline points='${t.pts}' fill='none' stroke='#93583C' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/></svg>
+            <div class='text-sm font-bold mb-1'>${t.name}</div>
+            <div class='text-xs text-stone-500 mb-3'>${t.hint}</div>
+            <button onclick='playEtalon(${i})' class='px-4 py-2 bg-[#93583C] text-white font-bold rounded-xl text-sm hover:bg-[#7D4930] transition'>Слушать</button>
+          </div>`).join('');
+        area.innerHTML = `
+          <div class='py-2'>
+            <p class='text-sm text-stone-500 mb-4'>Один и тот же слог «ма» произносится четырьмя способами. Смысл слова меняется вместе с тоном.</p>
+            <div class='grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4'>${cards}</div>
+            <div class='flex justify-center'>
+              <button onclick='playEtalonAll()' class='px-6 py-3 bg-[#673E28] text-white font-bold rounded-2xl shadow hover:bg-[#7D4930] transition'>Прослушать все четыре подряд</button>
+            </div>
+          </div>`;
+      } else if (currentMode === 'listen') {
         currentItem = SYLLABLES[Math.floor(Math.random() * SYLLABLES.length)];
         area.innerHTML = `
           <div class="flex flex-col items-center py-6">
@@ -250,7 +335,7 @@
       else { ctx.moveTo(30, 35); ctx.lineTo(370, 125); }
       ctx.stroke();
     }
-    loadQuestion();
+    setMode('etalon');
   </script>
 </body>
 </html>
